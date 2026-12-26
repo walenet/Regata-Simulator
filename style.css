@@ -30,3 +30,22 @@ select{touch-action:auto}
   #clima{top:auto;bottom:185px;transform:scale(.85);transform-origin:bottom right}
   #status{bottom:auto;top:auto;bottom:170px}
 }
+/* telefoni in orizzontale con poca altezza (barra del browser visibile) */
+@media (orientation:landscape) and (max-height:370px){
+  button,select{padding:6px 8px;font-size:12px}
+  #tools{max-width:70vw;top:5px;right:5px}
+  #hud{top:5px;left:5px;padding:6px}
+  #speed{font-size:20px}
+  #arrows i{font-size:16px}
+  #mini{width:68px;height:68px}
+  #stick{width:96px;height:96px;bottom:8px;left:10px}
+  #knob{left:27px;top:27px;width:40px;height:40px}
+  #drive{bottom:8px;right:8px;gap:6px}
+  #drive>button{height:78px;width:60px}
+  #gears{gap:3px}
+  #gears button{height:34px;width:50px;padding:2px}
+  #clima{top:auto;bottom:16px;left:50%;right:auto;transform:translateX(-50%);padding:4px}
+  #climaView{width:40px;height:80px}
+  #clima .rows{gap:2px}
+  #clima button{min-width:40px;height:28px;padding:0}
+}
