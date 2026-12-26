@@ -54,3 +54,6 @@ select{touch-action:auto}
 #ion p{margin:6px 0;font-size:12px}
 #ion input{width:100%;padding:8px;border-radius:8px;border:1px solid #999;background:#fff;color:#000;font-size:16px;touch-action:auto;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
 #ion div{display:flex;gap:6px;justify-content:center;margin-top:8px}
+#ion{max-height:96vh;overflow:auto;touch-action:auto}
+#ion p#ionMsg{color:#ffb02e;font-size:12px;margin:6px 0 0}
+#ion p#ionMsg:empty{display:none}

@@ -311,8 +311,9 @@ async function photoOn(token) {
     if (ticket !== photoTicket) return;
     photo = createPhotoCity({ scene, camera, renderer, zone: map.zone, token, onError: (msg) => {
       photoOff();
-      const why = /401|404/.test(msg) ? 'token non valido' : /403/.test(msg) ? 'accesso negato da Google o dal token (403)' : 'servizio non raggiungibile';
-      toast('Foto 3D non disponibile: ' + why); $('status').textContent = 'Foto 3D non disponibile: ' + why + (msg ? ' — ' + msg.slice(0, 70) : '');
+      const why = (msg.match(/\b(401|403|404)\b/) || [])[0] ? 'errore ' + msg.match(/\b(401|403|404)\b/)[0] : 'servizio non raggiungibile';
+      $('status').textContent = 'Foto 3D non disponibile: ' + why;
+      explain(token, msg);
     } });
     photo.setNight(S.night);
     map.root.visible = false; carShadow.visible = true;
@@ -320,10 +321,30 @@ async function photoOn(token) {
     $('photo').classList.add('on');
   } catch { toast('Non riesco a caricare il modulo Foto 3D'); photoOff(); }
 }
-$('photo').onclick = () => { if (photo) return photoOff(); $('ion').hidden = false; $('ionToken').value = store.get() || ''; };
+// riapre il riquadro e dice in chiaro perche' non va (il token non viene mai mostrato)
+function ionMessage(text) { $('ionMsg').textContent = text; $('ion').hidden = false; }
+async function explain(token, msg) {
+  let code = (msg.match(/\b(401|403|404)\b/) || [])[1], server = '';
+  try {
+    const r = await fetch('https://api.cesium.com/v1/assets/2275207/endpoint?access_token=' + encodeURIComponent(token));
+    if (!r.ok) { code = String(r.status); server = (await r.json()).message || ''; } else code ||= 'ok';
+  } catch { /* rete assente */ }
+  const text = {
+    401: 'Errore 401: Cesium non riconosce il token. Copialo di nuovo con il tasto di copia; se hai limitato gli indirizzi (Allowed URLs), togli il limite.',
+    403: 'Errore 403: accesso negato. Controlla il permesso assets:read del token.',
+    404: 'Errore 404: il token non vede la città 3D. Su Cesium apri Asset Depot, aggiungi "Google Photorealistic 3D Tiles" e controlla che il token possa usarlo.',
+    ok: 'Cesium accetta il token, ma Google non invia la città (' + msg.slice(0, 90) + ').',
+  }[code] || 'Non riesco a contattare Cesium: ' + msg.slice(0, 90);
+  ionMessage(text + (server ? ' Risposta di Cesium: ' + server.slice(0, 120) : ''));
+}
+$('photo').onclick = () => { if (photo) return photoOff(); ionMessage(''); $('ionToken').value = store.get() || ''; };
 $('ionClose').onclick = () => $('ion').hidden = true;
 $('ionOff').onclick = () => { store.set(''); $('ionToken').value = ''; photoOff(); toast('Token cancellato da questo telefono'); };
-$('ionSave').onclick = () => { const t = $('ionToken').value.trim(); if (!t) return toast('Incolla il token'); store.set(t); $('ion').hidden = true; photoOn(t); };
+$('ionSave').onclick = () => {
+  const t = $('ionToken').value.replace(/[\s"']/g, ''); // spazi, a capo e virgolette presi per sbaglio copiando
+  if (!t) return ionMessage('Incolla il token.');
+  if (!/^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(t)) return ionMessage(`Questo non è un token Cesium completo (${t.length} caratteri). Il token è molto lungo, inizia con "eyJ" e contiene due punti.`);
+  store.set(t); $('ion').hidden = true; photoOn(t); };
 function updatePhoto(dt) {
   if (!photo) return;
   photo.update();
