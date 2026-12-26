@@ -2,6 +2,7 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildMap } from './map.js';
+import { finish, buildWheel } from './interni.js';
 
 const $ = (s) => document.getElementById(s);
 document.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -71,28 +72,44 @@ function drawClima() {
 const clu = document.createElement('canvas'); clu.width = 1024; clu.height = 300;
 const cluTex = new T.CanvasTexture(clu); cluTex.colorSpace = T.SRGBColorSpace; cluTex.flipY = false; cluTex.anisotropy = 8;
 function drawCluster(blinkL, blinkR) {
-  const g = clu.getContext('2d');
-  g.fillStyle = '#0e0f11'; g.fillRect(0, 0, 1024, 300);
+  const g = clu.getContext('2d'), on = S.running, kmh = Math.abs(S.v) * 3.6;
+  g.fillStyle = '#1b1c1e'; g.fillRect(0, 0, 1024, 300);
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  const dial = (cx, cy, r, labels, a0, a1, val, fs) => {
-    g.strokeStyle = g.fillStyle = '#ebebe6'; g.lineWidth = 4; g.font = `bold ${fs}px sans-serif`;
-    labels.forEach((l, i) => { const a = (a0 + (a1 - a0) * i / (labels.length - 1)) * Math.PI / 180; g.beginPath(); g.moveTo(cx + Math.cos(a) * r * 0.86, cy - Math.sin(a) * r * 0.86); g.lineTo(cx + Math.cos(a) * r, cy - Math.sin(a) * r); g.stroke(); g.fillText(l, cx + Math.cos(a) * r * 0.66, cy - Math.sin(a) * r * 0.66); });
-    const a = (a0 + (a1 - a0) * val) * Math.PI / 180;
-    g.strokeStyle = '#ff6919'; g.lineWidth = 8; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * r * 0.82, cy - Math.sin(a) * r * 0.82); g.stroke();
-    g.fillStyle = '#2d2d30'; g.beginPath(); g.arc(cx, cy, 13, 0, 7); g.fill();
+  for (const [x, w] of [[14, 168], [190, 280], [478, 120], [606, 244], [858, 152]]) { g.fillStyle = '#2b2d30'; g.fillRect(x, 10, w, 236); g.strokeStyle = '#55585d'; g.lineWidth = 2; g.strokeRect(x, 10, w, 236); }
+  const pos = (cx, cy, r, a) => [cx + Math.cos(a * Math.PI / 180) * r, cy - Math.sin(a * Math.PI / 180) * r];
+  const dial = (cx, cy, r, labels, a0, a1, val, fs, sub = 4) => {
+    const n = (labels.length - 1) * sub;
+    g.strokeStyle = g.fillStyle = '#f1f1ec'; g.font = `bold ${fs}px Arial`;
+    for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, big = i % sub === 0; g.lineWidth = big ? 4 : 2; g.beginPath(); g.moveTo(...pos(cx, cy, r * (big ? 0.84 : 0.91), a)); g.lineTo(...pos(cx, cy, r, a)); g.stroke(); }
+    labels.forEach((l, i) => g.fillText(l, ...pos(cx, cy, r * 0.66, a0 + (a1 - a0) * i / (labels.length - 1))));
+    g.strokeStyle = '#ff5a14'; g.lineCap = 'round'; g.lineWidth = 7; g.beginPath(); g.moveTo(cx, cy); g.lineTo(...pos(cx, cy, r * 0.82, a0 + (a1 - a0) * val)); g.stroke(); g.lineCap = 'butt';
+    g.fillStyle = '#0c0c0d'; g.beginPath(); g.arc(cx, cy, r * 0.12 + 3, 0, 7); g.fill();
   };
-  const kmh = Math.abs(S.v) * 3.6, on = S.running;
-  dial(340, 150, 130, ['0', '20', '40', '60', '80', '100', '120', '140', '160', '180', '200'], 220, -40, Math.min(1, kmh / 200), 22);
-  dial(710, 150, 125, ['0', '10', '20', '30', '40', '50', '60', '70', '80'], 220, -10, S.rpm / 8000, 22);
-  dial(530, 90, 66, ['0', '½', '1'], 170, 10, on ? 0.65 : 0, 17);
-  dial(530, 228, 66, ['50', '90', '130'], 170, 10, on ? 0.45 : 0, 17);
-  dial(100, 150, 75, ['', '', '', ''], 200, 20, on && S.gas ? 0.75 : 0.2, 10);
-  g.fillStyle = '#000'; g.fillRect(292, 88, 96, 28); g.fillStyle = '#eee'; g.font = 'bold 20px monospace'; g.fillText(String(Math.floor(S.odo)).padStart(6, '0'), 340, 103);
-  const lamp = (x, y, txt, col, lit) => { g.fillStyle = lit ? col : '#2a2c2f'; g.font = 'bold 30px sans-serif'; g.fillText(txt, x, y); };
-  lamp(440, 278, '◀', '#3f5', blinkL); lamp(630, 278, '▶', '#3f5', blinkR);
-  lamp(880, 60, '≡D', '#4af', S.lights); lamp(960, 60, '🔋', '#f33', !on);
-  lamp(920, 130, S.dir < 0 ? 'R' : S.dir > 0 ? String(S.gear) : 'N', '#ffb02e', true);
-  g.fillStyle = '#aaa'; g.font = 'bold 20px sans-serif'; g.fillText('CHECK', 920, 210); g.fillText('km/h', 340, 225); g.fillText('x100', 710, 225);
+  // econometro con arco colorato
+  g.lineWidth = 11;
+  [['#2fae5a', 180, 115], ['#e2c22c', 115, 60], ['#ee7b1f', 60, 0]].forEach(([c, a, z]) => { g.strokeStyle = c; g.beginPath(); g.arc(98, 130, 62, -a * Math.PI / 180, -z * Math.PI / 180); g.stroke(); });
+  dial(98, 130, 56, ['', ''], 180, 0, on && S.gas ? 0.8 : 0.18, 10);
+  g.fillStyle = '#ddd'; g.font = 'bold 20px Arial'; g.fillText('econ', 98, 205);
+  dial(330, 132, 112, ['0', '20', '40', '60', '80', '100', '120', '140', '160', '180', '200'], 225, -45, Math.min(1, kmh / 200), 20, 2);
+  g.fillStyle = '#000'; g.fillRect(282, 78, 96, 27); g.fillStyle = '#eee'; g.font = 'bold 20px monospace'; g.fillText(String(Math.floor(S.odo)).padStart(6, '0'), 330, 92);
+  g.font = 'bold 18px Arial'; g.fillText('km/h', 330, 222);
+  dial(538, 80, 50, ['0', '½', '1'], 165, 15, on ? 0.65 : 0, 16);
+  dial(538, 200, 50, ['50', '90', '130'], 165, 15, on ? 0.45 : 0, 15);
+  g.strokeStyle = '#ee7b1f'; g.lineWidth = 9; g.beginPath(); g.arc(728, 132, 103, -5 * Math.PI / 180, 45 * Math.PI / 180); g.stroke();
+  dial(728, 132, 108, ['0', '10', '20', '30', '40', '50', '60', '70', '80'], 225, -45, Math.min(1, S.rpm / 8000), 20, 2);
+  g.fillStyle = '#eee'; g.font = 'bold 18px Arial'; g.fillText('x100', 728, 222);
+  // schema di controllo della vettura
+  g.strokeStyle = '#b9bdc2'; g.lineWidth = 3; g.beginPath();
+  g.moveTo(888, 150); g.lineTo(888, 128); g.lineTo(912, 124); g.lineTo(926, 100); g.lineTo(962, 100); g.lineTo(976, 124); g.lineTo(986, 130); g.lineTo(986, 150); g.closePath(); g.stroke();
+  for (const x of [908, 966]) { g.beginPath(); g.arc(x, 152, 11, 0, 7); g.stroke(); }
+  for (const [x, y] of [[880, 40], [934, 34], [988, 40], [880, 200], [934, 208], [988, 200]]) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y < 100 ? y + 22 : y - 22); g.lineTo(934, y < 100 ? 96 : 164); g.stroke(); g.fillStyle = on ? '#4a1512' : '#e02a1c'; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); }
+  g.fillStyle = '#cfd2d6'; g.font = 'bold 13px Arial'; g.fillText('ELECTRONIC CHECK', 934, 178);
+  // fila di spie
+  g.fillStyle = '#101112'; g.fillRect(14, 252, 996, 42);
+  const lamp = (x, txt, col, lit) => { g.fillStyle = lit ? col : '#4a4d52'; g.font = 'bold 26px Arial'; g.fillText(txt, x, 274); };
+  lamp(220, '▲', '#f33', S.signal === 2 && (blinkL || blinkR)); lamp(290, '◀', '#3f5', blinkL); lamp(330, '▶', '#3f5', blinkR);
+  lamp(400, '≡D', '#4af', S.lights); lamp(480, '☼', '#3f5', S.lights); lamp(560, '🔋', '#f33', !on);
+  lamp(760, S.dir < 0 ? 'R' : S.dir > 0 ? String(S.gear) : 'N', '#ffb02e', true);
   cluTex.needsUpdate = true;
 }
 
@@ -143,13 +160,13 @@ function updateDrops() {
 new GLTFLoader().load('assets/regata.glb', (gltf) => {
   const model = gltf.scene.getObjectByName('Fiat_Regata_70S') || gltf.scene;
   gltf.scene.rotation.y = -Math.PI / 2; // il muso del modello guarda +X
-  const steerAxis = new T.Vector3(0.936, 0.352, 0).normalize();
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
     let p = o; while (p.parent && p.parent !== model) p = p.parent;
     const name = p.name;
     o.castShadow = !/Vetro|Lente/.test(o.material.name);
     o.receiveShadow = false;
+    finish(o);
     if (o.material.name === 'Vetro') { o.material.opacity = 0.16; o.material.depthWrite = false; }
     if (/^(Fari|Freccia|Stop|Retro)/.test(name)) {
       o.material = o.material.clone();
@@ -157,15 +174,23 @@ new GLTFLoader().load('assets/regata.glb', (gltf) => {
       (parts.lamps[key] ||= []).push(o.material);
     }
     if (o.material.name === 'Clima_Elettronico') Object.assign(o.material, { map: climaTex, emissiveMap: glowTex, emissive: new T.Color(0xffffff), emissiveIntensity: 1.6, color: new T.Color(0xcccccc) });
-    if (o.material.name === 'Quadro') Object.assign(o.material, { map: cluTex, emissiveMap: cluTex, emissive: new T.Color(0xffffff), emissiveIntensity: 0.6, color: new T.Color(0x222222) });
+    if (o.material.name === 'Quadro') Object.assign(o.material, { map: cluTex, emissiveMap: cluTex, emissive: new T.Color(0xffffff), emissiveIntensity: 1.05, color: new T.Color(0x222222) });
   });
   for (const n of ['Ant_SX', 'Ant_DX', 'Post_SX', 'Post_DX']) {
     const w = model.getObjectByName('Ruota_' + n); if (!w) continue; w.rotation.order = 'YZX';
     parts.wheels.push({ o: w, front: n.startsWith('Ant') });
   }
   const steering = model.getObjectByName('Volante');
-  if (steering) parts.steering = { o: steering, axis: steerAxis };
   car.add(gltf.scene);
+  if (steering) { // volante rifatto nella posizione di quello del modello
+    car.updateMatrixWorld(true);
+    const box = new T.Box3().setFromObject(steering), c = car.worldToLocal(box.getCenter(new T.Vector3())), size = box.getSize(new T.Vector3());
+    const radius = Math.max(0.17, Math.min(0.205, Math.max(size.x, size.z) / 2));
+    const back = new T.Vector3(0, -0.352, -0.936).normalize(), right = new T.Vector3(-1, 0, 0), up = new T.Vector3().crossVectors(back, right);
+    const mount = new T.Group(); mount.position.copy(c); mount.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(right, up, back));
+    const wheel = buildWheel(radius); mount.add(wheel); car.add(mount); steering.visible = false;
+    parts.steering = { o: wheel, axis: new T.Vector3(0, 0, -1) };
+  }
   S.ready = true;
 }, undefined, () => toast('Non riesco a caricare assets/regata.glb: apri il gioco da un server web, non dal file.'));
 
@@ -356,7 +381,8 @@ function step(dt, t) {
   car.updateMatrixWorld();
   let fov = 62, eye, at;
   if (S.cam === 0) { const a = S.lookX; eye = local(Math.sin(a) * 6.4, 2.35 + S.lookY * 2, -Math.cos(a) * 6.4); at = local(0, 0.9, 0.6 * Math.cos(a)); }
-  else if (S.cam === 1) { fov = innerWidth < innerHeight ? 85 : 70; eye = local(0.34, 1.29, -0.34); at = local(0.34 - Math.sin(S.lookX), 1.29 - 0.19 - S.lookY, -0.34 + Math.cos(S.lookX)); }
+  else if (S.cam === 1) { fov = Math.max(40, Math.min(72, 2 * Math.atan(Math.tan(46 * Math.PI / 180) / camera.aspect) * 180 / Math.PI));
+    eye = local(0.33, 1.23, -0.26); at = local(0.33 - Math.sin(S.lookX), 1.23 - 0.24 - S.lookY, -0.26 + Math.cos(S.lookX)); }
   else { fov = innerWidth < innerHeight ? 55 : 42; eye = local(0.08, 1.16, -0.02); at = local(-0.03, 0.91, 0.62); }
   camera.position.copy(eye); camera.lookAt(at);
   const near = S.cam === 0 ? 0.5 : 0.07; // piu' precisione di profondita' all'esterno: niente sfarfallio delle strade
