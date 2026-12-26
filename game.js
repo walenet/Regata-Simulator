@@ -5,7 +5,7 @@ import { buildMap } from './map.js';
 import { finish, buildWheel } from './interni.js';
 
 const $ = (s) => document.getElementById(s);
-document.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('contextmenu', (e) => { if (e.target.tagName !== 'INPUT') e.preventDefault(); }); // nel campo del token serve "Incolla"
 
 // ---------- scena ----------
 const renderer = new T.WebGLRenderer({ antialias: true });
@@ -248,7 +248,7 @@ function setNight(on) {
   scene.background.setHex(sky); scene.fog.color.setHex(sky);
   hemi.intensity = on ? 0.22 : S.rain ? 1.1 : 1.4; sun.intensity = on ? 0.15 : S.rain ? 0.7 : 2.6;
   scene.environmentIntensity = on ? 0.08 : 0.45; cabinLight.intensity = on ? 0.12 : 0.35;
-  map?.setNight(on); sync();
+  map?.setNight(on); photo?.setNight(on); sync();
 }
 const ACTIONS = {
   key: () => { S.running = !S.running; tone(S.running ? 70 : 50, 0.5, 0.15, 'square'); },
@@ -290,16 +290,61 @@ addEventListener('keydown', (e) => { const k = { ArrowUp: 'gas', ArrowDown: 'bra
 addEventListener('keyup', (e) => { const k = { ArrowUp: 'gas', ArrowDown: 'brake' }[e.key]; if (k) S[k] = false; if (/Arrow(Left|Right)/.test(e.key)) S.steer = 0; });
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
+// ---------- citta' fotografica ----------
+const KEY = 'regata-cesium-token';
+const store = { get() { try { return localStorage.getItem(KEY); } catch { return null; } }, set(v) { try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY); } catch { /* memoria del browser non disponibile */ } } };
+let photo = null, photoTicket = 0, groundT = 0, groundY = 0;
+const carShadow = new T.Mesh(new T.PlaneGeometry(14, 14), new T.ShadowMaterial({ opacity: 0.45, depthWrite: false }));
+carShadow.rotation.x = -Math.PI / 2; carShadow.receiveShadow = true; carShadow.visible = false; scene.add(carShadow);
+function photoOff() {
+  photoTicket++; photo?.dispose(); photo = null; carShadow.visible = false; car.position.y = groundY = 0;
+  if (map) { map.root.visible = true; $('status').textContent = map.real ? '© OpenStreetMap contributors' : 'Mappa di riserva (non reale)'; }
+  scene.fog.near = 90; scene.fog.far = 420; camera.far = 700; camera.updateProjectionMatrix();
+  $('photo').classList.remove('on');
+}
+async function photoOn(token) {
+  photoOff(); if (!map) return;
+  const ticket = photoTicket;
+  $('status').textContent = 'Carico la città fotografica…';
+  try {
+    const { createPhotoCity } = await import('./photo.js');
+    if (ticket !== photoTicket) return;
+    photo = createPhotoCity({ scene, camera, renderer, zone: map.zone, token, onError: (msg) => {
+      photoOff();
+      const why = /401|404/.test(msg) ? 'token non valido' : /403/.test(msg) ? 'accesso negato da Google o dal token (403)' : 'servizio non raggiungibile';
+      toast('Foto 3D non disponibile: ' + why); $('status').textContent = 'Foto 3D non disponibile: ' + why + (msg ? ' — ' + msg.slice(0, 70) : '');
+    } });
+    photo.setNight(S.night);
+    map.root.visible = false; carShadow.visible = true;
+    scene.fog.near = 400; scene.fog.far = 2500; camera.far = 3000; camera.updateProjectionMatrix();
+    $('photo').classList.add('on');
+  } catch { toast('Non riesco a caricare il modulo Foto 3D'); photoOff(); }
+}
+$('photo').onclick = () => { if (photo) return photoOff(); $('ion').hidden = false; $('ionToken').value = store.get() || ''; };
+$('ionClose').onclick = () => $('ion').hidden = true;
+$('ionOff').onclick = () => { store.set(''); $('ionToken').value = ''; photoOff(); toast('Token cancellato da questo telefono'); };
+$('ionSave').onclick = () => { const t = $('ionToken').value.trim(); if (!t) return toast('Incolla il token'); store.set(t); $('ion').hidden = true; photoOn(t); };
+function updatePhoto(dt) {
+  if (!photo) return;
+  photo.update();
+  groundT -= dt;
+  if (groundT <= 0) { groundT = 0.2; const y = photo.ground(car.position.x, car.position.z); if (y !== null) groundY = y; $('status').textContent = y === null ? 'Carico la città fotografica…' : photo.credits(); }
+  car.position.y += (groundY - car.position.y) * Math.min(1, dt * 8);
+  carShadow.position.set(car.position.x, car.position.y + 0.04, car.position.z);
+}
+
 // ---------- mappa ----------
 let loading = 0;
 async function loadZone(z) {
   const ticket = ++loading; S.v = 0;
+  const wasPhoto = !!photo; photoOff();
   map?.dispose(); map = null;
   const m = await buildMap(scene, z, (t) => $('status').textContent = t);
   if (ticket !== loading) return m.dispose();
   map = m; S.heading = m.spawn.heading; car.position.set(m.spawn.x, 0, m.spawn.z); m.setNight(S.night);
   $('status').textContent = m.real ? '© OpenStreetMap contributors' : 'Mappa di riserva (non reale): OpenStreetMap non raggiungibile';
   if (!m.real) toast('Non riesco a scaricare la mappa vera: controlla la connessione');
+  if (wasPhoto && store.get()) photoOn(store.get());
 }
 $('zone').onchange = (e) => loadZone(e.target.value);
 
@@ -333,7 +378,7 @@ function step(dt, t) {
   if (map && S.v) {
     const s = Math.sin(heading), c = Math.cos(heading), end = S.v > 0 ? 2.15 : -2.15;
     const hit = [0.8, -0.8].some((side) => map.collides(nx + s * end + c * side, nz + c * end - s * side)) || Math.hypot(nx, nz) > 500;
-    if (hit) { if (speed > 3) tone(80, 0.25, 0.2, 'square'); S.v = -S.v * 0.15; } else { S.heading = heading; car.position.set(nx, 0, nz); }
+    if (hit) { if (speed > 3) tone(80, 0.25, 0.2, 'square'); S.v = -S.v * 0.15; } else { S.heading = heading; car.position.set(nx, car.position.y, nz); }
   }
   car.rotation.y = S.heading;
   S.odo += Math.abs(S.v) * dt / 1000;
@@ -368,7 +413,7 @@ function step(dt, t) {
   wipers.forEach((w) => w.rotation.z = REST - phase * 1.75);
   updateDrops();
   rain.visible = S.rain;
-  if (S.rain) { const p = rainGeo.attributes.position; for (let i = 0; i < p.count; i += 2) { let y = p.getY(i) - 13 * dt; if (y < 0) y += 12; p.setY(i, y); p.setY(i + 1, y + 0.28); } p.needsUpdate = true; rain.position.set(car.position.x, 0, car.position.z); }
+  if (S.rain) { const p = rainGeo.attributes.position; for (let i = 0; i < p.count; i += 2) { let y = p.getY(i) - 13 * dt; if (y < 0) y += 12; p.setY(i, y); p.setY(i + 1, y + 0.28); } p.needsUpdate = true; rain.position.set(car.position.x, car.position.y, car.position.z); }
 
   if (ac) {
     engineGain.gain.setTargetAtTime(S.running ? 0.045 + (S.gas ? 0.025 : 0) : 0, ac.currentTime, 0.08);
@@ -387,6 +432,7 @@ function step(dt, t) {
   camera.position.copy(eye); camera.lookAt(at);
   const near = S.cam === 0 ? 0.5 : 0.07; // piu' precisione di profondita' all'esterno: niente sfarfallio delle strade
   if (camera.fov !== fov || camera.near !== near) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
+  updatePhoto(dt);
   sun.position.copy(car.position).add(new T.Vector3(-18, 34, 14)); sun.target.position.copy(car.position);
 
   $('speed').textContent = Math.round(Math.abs(S.v) * 3.6);
@@ -397,7 +443,7 @@ function loop(t) {
   const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); last = t;
   step(dt, t); renderer.render(scene, camera); requestAnimationFrame(loop);
 }
-window.REGATA_TEST = { step, scene, renderer, camera, car, get map() { return map; }, loadZone, wipers, parts };
+window.REGATA_TEST = { photoOn, get photo() { return photo; }, step, scene, renderer, camera, car, get map() { return map; }, loadZone, wipers, parts };
 sync();
 requestAnimationFrame(loop);
 loadZone('colosseo');

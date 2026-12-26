@@ -257,7 +257,7 @@ export async function buildMap(scene, zoneKey, onStatus) {
   const collides = (x, z) => solid.some(b => x >= b.minx && x <= b.maxx && z >= b.minz && z <= b.maxz && inPoly(x, z, b.ring) && !b.holes.some(h => inPoly(x, z, h)));
 
   return {
-    real, spawn, collides, roads,
+    real, spawn, collides, roads, root, zone,
     setNight(on) { walls.forEach(m => m.emissiveIntensity = on ? 0.55 : 0); bulb.emissiveIntensity = on ? 3 : 0; },
     dispose() {
       scene.remove(root);

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Regata Simulator - Roma</title>
 <link rel="stylesheet" href="style.css">
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","3d-tiles-renderer/core":"https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.4.28/src/core/renderer/index.js","3d-tiles-renderer/core/plugins":"https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.4.28/src/core/plugins/index.js","3d-tiles-renderer/three":"https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.4.28/src/three/renderer/index.js","3d-tiles-renderer/three/gltf-plugin":"https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.4.28/src/three/plugins/GLTFExtensionsPlugin.js","3d-tiles-renderer/three/reorient-plugin":"https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.4.28/src/three/plugins/ReorientationPlugin.js"}}</script>
 </head>
 <body>
 <div id="hud">
@@ -19,11 +19,18 @@
   <button id="sl">◀ Freccia</button><button id="haz">△</button><button id="sr">Freccia ▶</button>
   <button id="light">Fari</button><button id="night">Notte</button><button id="rain">Pioggia</button>
   <button id="wipe">Tergi</button><button id="horn">Clacson</button>
+  <button id="photo">📷 Foto 3D</button>
   <select id="zone">
     <option value="colosseo">Colosseo</option>
     <option value="sanpietro">San Pietro</option>
     <option value="aurelio">Aurelio</option>
   </select>
+</div>
+<div id="ion" hidden>
+  <b>Città fotografica</b>
+  <p>Incolla qui il token di cesium.com/ion. Resta salvato solo in questo telefono.</p>
+  <input id="ionToken" type="password" placeholder="Token Cesium ion" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div><button id="ionSave">Attiva</button><button id="ionOff">Cancella token</button><button id="ionClose">Chiudi</button></div>
 </div>
 <div id="clima">
   <canvas id="climaView" width="128" height="256"></canvas>

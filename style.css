@@ -49,3 +49,8 @@ select{touch-action:auto}
   #clima .rows{gap:2px}
   #clima button{min-width:40px;height:28px;padding:0}
 }
+#ion{position:absolute;z-index:5;top:8px;left:50%;transform:translateX(-50%);width:min(340px,92vw);background:#111e;border:1px solid #999;border-radius:12px;padding:10px;text-align:center}
+#ion[hidden]{display:none}
+#ion p{margin:6px 0;font-size:12px}
+#ion input{width:100%;padding:8px;border-radius:8px;border:1px solid #999;background:#fff;color:#000;font-size:16px;touch-action:auto;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
+#ion div{display:flex;gap:6px;justify-content:center;margin-top:8px}
