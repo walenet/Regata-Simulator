@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildMap } from './map.js';
 import { finish, buildWheel } from './interni.js';
+import { cockpitReady, showCockpit, drawCockpit } from './cockpit.js';
 
 const $ = (s) => document.getElementById(s);
 document.addEventListener('contextmenu', (e) => { if (e.target.tagName !== 'INPUT') e.preventDefault(); }); // nel campo del token serve "Incolla"
@@ -167,6 +168,10 @@ new GLTFLoader().load('assets/regata.glb', (gltf) => {
     o.castShadow = !/Vetro|Lente/.test(o.material.name);
     o.receiveShadow = false;
     finish(o);
+    if (o.material.name === 'Vernice_Rossa') { // vernice con trasparente lucido
+      paint ||= new T.MeshPhysicalMaterial({ name: 'Vernice_Rossa', color: 0x9c0d12, metalness: 0.35, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.035, envMapIntensity: 1.25, side: o.material.side });
+      o.material = paint;
+    }
     if (o.material.name === 'Vetro') { o.material.opacity = 0.16; o.material.depthWrite = false; }
     if (/^(Fari|Freccia|Stop|Retro)/.test(name)) {
       o.material = o.material.clone();
@@ -289,6 +294,13 @@ addEventListener('blur', () => { S.gas = S.brake = false; S.steer = 0; });
 addEventListener('keydown', (e) => { const k = { ArrowUp: 'gas', ArrowDown: 'brake' }[e.key]; if (k) S[k] = true; if (e.key === 'ArrowLeft') S.steer = -1; if (e.key === 'ArrowRight') S.steer = 1; });
 addEventListener('keyup', (e) => { const k = { ArrowUp: 'gas', ArrowDown: 'brake' }[e.key]; if (k) S[k] = false; if (/Arrow(Left|Right)/.test(e.key)) S.steer = 0; });
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+
+let paint;
+// ombra di contatto sotto la scocca: l'auto appoggia a terra
+const blob = document.createElement('canvas'); blob.width = 128; blob.height = 256;
+{ const g = blob.getContext('2d'); g.filter = 'blur(14px)'; g.fillStyle = '#000'; g.beginPath(); g.roundRect(28, 30, 72, 196, 26); g.fill(); }
+const contact = new T.Mesh(new T.PlaneGeometry(2.5, 5.2), new T.MeshBasicMaterial({ map: new T.CanvasTexture(blob), transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+contact.rotation.x = -Math.PI / 2; contact.position.y = 0.075; car.add(contact);
 
 // ---------- citta' fotografica ----------
 const KEY = 'regata-cesium-token';
@@ -446,14 +458,18 @@ function step(dt, t) {
   const local = (x, y, z) => car.localToWorld(new T.Vector3(x, y, z));
   car.updateMatrixWorld();
   let fov = 62, eye, at;
+  // vista di guida fotografica: solo guardando avanti; trascinando si torna all'abitacolo 3D
+  const photoDash = S.cam === 1 && cockpitReady() && Math.abs(S.lookX) < 0.2 && Math.abs(S.lookY) < 0.15;
   if (S.cam === 0) { const a = S.lookX; eye = local(Math.sin(a) * 6.4, 2.35 + S.lookY * 2, -Math.cos(a) * 6.4); at = local(0, 0.9, 0.6 * Math.cos(a)); }
   else if (S.cam === 1) { fov = Math.max(40, Math.min(72, 2 * Math.atan(Math.tan(46 * Math.PI / 180) / camera.aspect) * 180 / Math.PI));
-    eye = local(0.33, 1.23, -0.26); at = local(0.33 - Math.sin(S.lookX), 1.23 - 0.24 - S.lookY, -0.26 + Math.cos(S.lookX)); }
+    eye = local(0.33, 1.23, -0.26); at = local(0.33 - Math.sin(S.lookX), 1.23 - (photoDash ? 0.11 : 0.24) - S.lookY, -0.26 + Math.cos(S.lookX)); }
   else { fov = innerWidth < innerHeight ? 55 : 42; eye = local(0.08, 1.16, -0.02); at = local(-0.03, 0.91, 0.62); }
   camera.position.copy(eye); camera.lookAt(at);
   const near = S.cam === 0 ? 0.5 : 0.07; // piu' precisione di profondita' all'esterno: niente sfarfallio delle strade
   if (camera.fov !== fov || camera.near !== near) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
   updatePhoto(dt);
+  showCockpit(photoDash);
+  if (photoDash) drawCockpit({ kmh: Math.abs(S.v) * 3.6, rpm: S.running ? S.rpm : 0, left: L, right: R, lights: S.lights });
   sun.position.copy(car.position).add(new T.Vector3(-18, 34, 14)); sun.target.position.copy(car.position);
 
   $('speed').textContent = Math.round(Math.abs(S.v) * 3.6);

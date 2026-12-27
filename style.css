@@ -57,3 +57,7 @@ select{touch-action:auto}
 #ion{max-height:96vh;overflow:auto;touch-action:auto}
 #ion p#ionMsg{color:#ffb02e;font-size:12px;margin:6px 0 0}
 #ion p#ionMsg:empty{display:none}
+/* vista di guida fotografica */
+#cockpit{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none}
+#cockpit[hidden]{display:none}
+@media (orientation:landscape){body.cockpit #clima{left:auto;right:8px;top:88px;bottom:auto;transform:none}}

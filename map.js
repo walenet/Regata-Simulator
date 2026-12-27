@@ -1,4 +1,5 @@
 // Mappa di Roma da dati reali OpenStreetMap (Overpass API), con quartiere di riserva se la rete manca.
+import { asphalt as matAsfalto, sampietrini, marciapiede } from './strade.js';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -104,9 +105,7 @@ export async function buildMap(scene, zoneKey, onStatus) {
   const put = (mat, geo) => { if (!bins.has(mat)) bins.set(mat, []); bins.get(mat).push(geo.index ? geo.toNonIndexed() : geo); };
   const std = (o) => new T.MeshStandardMaterial({ roughness: 0.92, ...o });
 
-  const asphalt = std({ map: canvasTex(256, 256, (g, w, h) => noise(g, w, h, '#47494c', 0.16, 9000)) });
-  const cobble = std({ map: canvasTex(128, 128, (g) => { g.fillStyle = '#2c2c2e'; g.fillRect(0, 0, 128, 128); for (let y = 0; y < 128; y += 16) for (let x = 0; x < 128; x += 16) { const v = 62 + Math.random() * 30; g.fillStyle = `rgb(${v},${v - 2},${v - 4})`; g.fillRect(x + ((y / 16) % 2) * 8 + 1, y + 1, 14, 14); } }) });
-  const walk = std({ map: canvasTex(128, 128, (g) => { noise(g, 128, 128, '#a49c90', 0.12, 1800); g.strokeStyle = 'rgba(0,0,0,.25)'; for (let i = 0; i <= 128; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.moveTo(0, i); g.lineTo(128, i); g.stroke(); } }) });
+  const asphalt = matAsfalto(), cobble = sampietrini(), walk = marciapiede();
   const ground = std({ map: canvasTex(256, 256, (g, w, h) => noise(g, w, h, '#8f8574', 0.14, 9000)) });
   const grass = std({ map: canvasTex(128, 128, (g, w, h) => noise(g, w, h, '#597238', 0.22, 3500)) });
   const water = std({ color: 0x3c6675, roughness: 0.15, metalness: 0.3 });
@@ -261,7 +260,7 @@ export async function buildMap(scene, zoneKey, onStatus) {
     setNight(on) { walls.forEach(m => m.emissiveIntensity = on ? 0.55 : 0); bulb.emissiveIntensity = on ? 3 : 0; },
     dispose() {
       scene.remove(root);
-      root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); [o.material].flat().forEach(m => { m.map?.dispose(); m.emissiveMap?.dispose(); m.dispose(); }); } });
+      root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); [o.material].flat().forEach(m => { m.normalMap?.dispose(); m.roughnessMap?.dispose(); m.map?.dispose(); m.emissiveMap?.dispose(); m.dispose(); }); } });
     },
   };
 }
