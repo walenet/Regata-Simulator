@@ -16,5 +16,8 @@ export function addDetails(car, model) {
   // lamelle della mascherina, ai lati e dietro le cinque barre cromate
   const slats = [];
   for (let i = 0; i < 7; i++) { const s = new T.Mesh(new T.BoxGeometry(0.76, 0.006, 0.006), black); s.position.set(0, 0.645 + i * 0.017, 2.088); car.add(s); slats.push(s); }
+  // le cinque barre oblique, intere
+  const chrome = new T.MeshStandardMaterial({ color: 0xe6e9ec, metalness: 0.9, roughness: 0.22 });
+  for (let i = -2; i <= 2; i++) { const b = new T.Mesh(new T.BoxGeometry(0.012, 0.126, 0.008), chrome); b.position.set(i * 0.033, 0.69, 2.104); b.rotation.z = -0.34; car.add(b); }
   return { spoiler, slats, y };
 }
