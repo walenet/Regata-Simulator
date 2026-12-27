@@ -6,6 +6,7 @@ Simulatore di guida della Fiat Regata 70 S su pista (Three.js, per telefono).
 - **Chiave**, poi **D** (avanti), **N** o **R** (retromarcia), pedali **GAS** / **FRENO**, sterzo a sinistra.
 - Frecce, 4 frecce, fari, notte, pioggia, tergicristalli, clacson.
 - **Visuale**: esterna → guida fotografica → interni 3D (trascina per guardare) → comandi aria.
+- **Foto**: riveste l'auto con le fotografie (portapacchi, copriruota bianchi, targa). Da fermi trascina per girarle intorno.
 - **TEMP** e **ARIA** compaiono nella visuale comandi aria.
 
 ## Pista

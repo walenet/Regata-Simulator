@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildTrack, LIMIT } from './pista.js';
 import { drive } from './motore.js';
 import { addDetails } from './ritocchi.js';
+import { createFoto } from './foto.js';
 import { finish, buildWheel } from './interni.js';
 import { cockpitReady, showCockpit, drawCockpit } from './cockpit.js';
 
@@ -35,13 +36,13 @@ sun.shadow.normalBias = 0.03;
 scene.add(hemi, sun, sun.target);
 
 // ---------- stato ----------
-const S = { running: false, dir: 0, v: 0, rpm: 0, gear: 1, steer: 0, gas: false, brake: false, heading: 0, signal: 0, lights: false, night: false, rain: false, wipe: false, wipeT: 0, temp: 3, air: 0, throttle: 0, shift: 0, lap: 0, best: 0, half: false, wasIdx: 0, squeal: 0, cam: 0, lookX: 0, lookY: 0, odo: 50891 };
+const S = { running: false, dir: 0, v: 0, rpm: 0, gear: 1, steer: 0, gas: false, brake: false, heading: 0, signal: 0, lights: false, night: false, rain: false, wipe: false, wipeT: 0, temp: 3, air: 0, foto: false, throttle: 0, shift: 0, lap: 0, best: 0, half: false, wasIdx: 0, squeal: 0, cam: 0, lookX: 0, lookY: 0, odo: 50891 };
 window.REGATA = S;
 
 const car = new T.Group();   // x = sinistra, z = avanti
 scene.add(car);
 const parts = { lamps: {}, wheels: [] };
-let map = null;
+let map = null, foto = null;
 const CAMS = ['Esterna', 'Guida fotografica', 'Interni 3D (trascina per guardare)', 'Comandi aria'];
 
 let toastT;
@@ -190,7 +191,7 @@ new GLTFLoader().load('assets/regata.glb', (gltf) => {
   }
   const steering = model.getObjectByName('Volante');
   car.add(gltf.scene);
-  addDetails(car, gltf.scene);
+  const details = addDetails(car, gltf.scene);
   if (steering) { // volante rifatto nella posizione di quello del modello
     car.updateMatrixWorld(true);
     const box = new T.Box3().setFromObject(steering), c = car.worldToLocal(box.getCenter(new T.Vector3())), size = box.getSize(new T.Vector3());
@@ -200,6 +201,8 @@ new GLTFLoader().load('assets/regata.glb', (gltf) => {
     const wheel = buildWheel(radius); mount.add(wheel); car.add(mount); steering.visible = false;
     parts.steering = { o: wheel, axis: new T.Vector3(0, 0, -1) };
   }
+  foto = createFoto({ car, model: model, paint, wheels: parts.wheels, spoiler: details.spoiler, slats: details.slats, deckY: details.y });
+  foto.set(S.foto);
   S.ready = true;
 }, undefined, () => toast('Non riesco a caricare assets/regata.glb: apri il gioco da un server web, non dal file.'));
 
@@ -246,7 +249,7 @@ function tone(f, d, vol = 0.06, type = 'sine') {
 // ---------- comandi ----------
 function sync() {
   document.body.classList.toggle('clima', S.cam === 3);
-  for (const [id, on] of [['key', S.running], ['sl', S.signal === -1], ['sr', S.signal === 1], ['haz', S.signal === 2], ['light', S.lights], ['night', S.night], ['rain', S.rain], ['wipe', S.wipe], ['gD', S.dir > 0], ['gN', S.dir === 0], ['gR', S.dir < 0]]) $(id).classList.toggle('on', on);
+  for (const [id, on] of [['key', S.running], ['sl', S.signal === -1], ['sr', S.signal === 1], ['haz', S.signal === 2], ['light', S.lights], ['night', S.night], ['foto', S.foto], ['rain', S.rain], ['wipe', S.wipe], ['gD', S.dir > 0], ['gN', S.dir === 0], ['gR', S.dir < 0]]) $(id).classList.toggle('on', on);
   drawClima();
 }
 function setDir(d) {
@@ -270,6 +273,7 @@ const ACTIONS = {
   night: () => setNight(!S.night),
   rain: () => { S.rain = !S.rain; setNight(S.night); },
   wipe: () => S.wipe = !S.wipe,
+  foto: () => { S.foto = !S.foto; foto?.set(S.foto); if (S.foto) { S.cam = 0; S.lookX = -2.3; S.lookY = -0.12; } else S.lookX = S.lookY = 0; toast(S.foto ? 'Modalità foto: trascina per girare intorno' : 'Modalità normale'); },
   horn: () => { tone(392, 0.5, 0.12, 'square'); tone(330, 0.5, 0.08, 'square'); },
   tm: () => { S.temp = Math.max(0, S.temp - 1); climaUsed(); },
   tp: () => { S.temp = Math.min(5, S.temp + 1); climaUsed(); },
@@ -410,13 +414,15 @@ function step(dt, t) {
   let fov = 62, eye, at;
   // 0 esterna, 1 guida fotografica, 2 interni 3D, 3 comandi aria
   const photoDash = S.cam === 1 && cockpitReady();
-  if (S.cam === 0) { const a = S.lookX, pull = 6.1 + Math.min(1.1, Math.abs(S.v) * 0.028); eye = local(Math.sin(a) * pull, 2.1 + S.lookY * 2, -Math.cos(a) * pull); at = local(0, 0.95, 1.2 * Math.cos(a)); }
+  if (S.foto && S.gas) { const k = Math.min(1, dt * 4); S.lookX -= S.lookX * k; S.lookY -= S.lookY * k; } // alla partenza la telecamera torna dietro
+  if (S.cam === 0) { const a = S.lookX, showroom = S.foto && Math.abs(S.v) < 1, pull = showroom ? 5 : 6.1 + Math.min(1.1, Math.abs(S.v) * 0.028); eye = local(Math.sin(a) * pull, (showroom ? 1.8 : 2.1) + S.lookY * 2, -Math.cos(a) * pull); at = local(0, 0.95, 1.2 * Math.cos(a)); }
   else if (S.cam === 3) { fov = innerWidth < innerHeight ? 55 : 42; eye = local(0.08, 1.16, -0.02); at = local(-0.03, 0.91, 0.62); }
   else { const x = 0.33, y = 1.24, z = S.cam === 2 ? -0.17 : -0.26, lx = photoDash ? 0 : S.lookX, ly = photoDash ? 0 : S.lookY;
     fov = Math.max(S.cam === 2 ? 52 : 40, Math.min(78, 2 * Math.atan(Math.tan((S.cam === 2 ? 50 : 46) * Math.PI / 180) / camera.aspect) * 180 / Math.PI));
     eye = local(x, y, z); at = local(x - Math.sin(lx), y - (photoDash ? 0.11 : 0.26) - ly, z + Math.cos(lx)); }
   camera.position.copy(eye); camera.lookAt(at);
   fill.visible = S.cam >= 2;
+  foto?.update(S.night);
   const near = S.cam === 0 ? 0.5 : 0.07; // piu' precisione di profondita' all'esterno: niente sfarfallio delle strade
   if (camera.fov !== fov || camera.near !== near) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
   showCockpit(photoDash);

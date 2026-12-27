@@ -14,6 +14,7 @@ export function addDetails(car, model) {
   geo.rotateY(-Math.PI / 2); geo.translate(0.72, 0, 0); // x del profilo -> z dell'auto
   const spoiler = new T.Mesh(geo, black); spoiler.name = 'Spoiler'; spoiler.position.set(0, y, zTail); spoiler.castShadow = true; car.add(spoiler);
   // lamelle della mascherina, ai lati e dietro le cinque barre cromate
-  for (let i = 0; i < 7; i++) { const s = new T.Mesh(new T.BoxGeometry(0.76, 0.006, 0.006), black); s.position.set(0, 0.645 + i * 0.017, 2.098); car.add(s); }
-  return { spoiler, y };
+  const slats = [];
+  for (let i = 0; i < 7; i++) { const s = new T.Mesh(new T.BoxGeometry(0.76, 0.006, 0.006), black); s.position.set(0, 0.645 + i * 0.017, 2.098); car.add(s); slats.push(s); }
+  return { spoiler, slats, y };
 }
