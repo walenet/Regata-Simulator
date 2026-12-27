@@ -1,9 +1,8 @@
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none}
 html,body{margin:0;overflow:hidden;background:#111;color:#fff;font:13px system-ui;overscroll-behavior:none}
 canvas{display:block}
-button,select{background:#24292edc;color:#fff;border:1px solid #999;border-radius:8px;padding:8px 9px;font:inherit}
+button{background:#24292edc;color:#fff;border:1px solid #999;border-radius:8px;padding:8px 9px;font:inherit}
 button.on{background:#1f7a45;border-color:#8f8}
-select{touch-action:auto}
 #hud{position:absolute;top:8px;left:8px;background:#111b;padding:8px;border-radius:10px}
 #speed{font-size:24px}
 #arrows i{font-style:normal;font-size:22px;color:#264a2c;margin-right:10px}
@@ -32,7 +31,7 @@ select{touch-action:auto}
 }
 /* telefoni in orizzontale con poca altezza (barra del browser visibile) */
 @media (orientation:landscape) and (max-height:370px){
-  button,select{padding:6px 8px;font-size:12px}
+  button{padding:6px 8px;font-size:12px}
   #tools{max-width:70vw;top:5px;right:5px}
   #hud{top:5px;left:5px;padding:6px}
   #speed{font-size:20px}
@@ -49,15 +48,9 @@ select{touch-action:auto}
   #clima .rows{gap:2px}
   #clima button{min-width:40px;height:28px;padding:0}
 }
-#ion{position:absolute;z-index:5;top:8px;left:50%;transform:translateX(-50%);width:min(340px,92vw);background:#111e;border:1px solid #999;border-radius:12px;padding:10px;text-align:center}
-#ion[hidden]{display:none}
-#ion p{margin:6px 0;font-size:12px}
-#ion input{width:100%;padding:8px;border-radius:8px;border:1px solid #999;background:#fff;color:#000;font-size:16px;touch-action:auto;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
-#ion div{display:flex;gap:6px;justify-content:center;margin-top:8px}
-#ion{max-height:96vh;overflow:auto;touch-action:auto}
-#ion p#ionMsg{color:#ffb02e;font-size:12px;margin:6px 0 0}
-#ion p#ionMsg:empty{display:none}
 /* vista di guida fotografica */
 #cockpit{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none}
 #cockpit[hidden]{display:none}
-@media (orientation:landscape){body.cockpit #clima{left:auto;right:8px;top:88px;bottom:auto;transform:none}}
+/* i comandi aria compaiono solo nella loro visuale */
+body:not(.clima) #clima{display:none}
+@media (orientation:landscape){body.clima #clima{left:118px;right:auto;top:auto;bottom:16px;transform:none}}
