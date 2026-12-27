@@ -201,7 +201,7 @@ new GLTFLoader().load('assets/regata.glb', (gltf) => {
     const wheel = buildWheel(radius); mount.add(wheel); car.add(mount); steering.visible = false;
     parts.steering = { o: wheel, axis: new T.Vector3(0, 0, -1) };
   }
-  foto = createFoto({ car, model: model, paint, wheels: parts.wheels, spoiler: details.spoiler, slats: details.slats, deckY: details.y });
+  foto = createFoto({ car, model: model, paint, wheels: parts.wheels, spoiler: details.spoiler, deckY: details.y });
   foto.set(S.foto);
   S.ready = true;
 }, undefined, () => toast('Non riesco a caricare assets/regata.glb: apri il gioco da un server web, non dal file.'));
