@@ -3,12 +3,12 @@
 import * as T from 'three';
 
 const BODY = /^(Carrozzeria|Porta_|Cofano|Baule|Paraurti|Frontale|Fari|Freccia|Coda|Stop|Retro|Tetto)/;
-const SKIP = /Vetro|Cielo|Interno|Moquette|Tessuto|Specchio/;
+const SKIP = /Vetro|Cielo|Interno|Moquette|Tessuto|Specchio|Logo_FIAT|Scritta/; // le scritte restano quelle in rilievo
 
 export function createFoto({ car, model, paint, wheels, spoiler, slats, deckY }) {
   const loader = new T.TextureLoader();
   const tex = (n) => { const t = loader.load(`assets/foto_${n}.webp`); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 16; return t; };
-  const uni = { uFoto: { value: 0 }, uGlow: { value: 0.2 }, uInv: { value: new T.Matrix4() }, uDx: { value: tex('dx') }, uSx: { value: tex('sx') }, uMuso: { value: tex('muso') }, uCoda: { value: tex('coda') } };
+  const uni = { uFoto: { value: 0 }, uGlow: { value: 0.2 }, uInv: { value: new T.Matrix4() }, uDx: { value: tex('dx') }, uMuso: { value: tex('muso') }, uCoda: { value: tex('coda') } };
 
   const patch = (m) => {
     m.onBeforeCompile = (sh) => {
@@ -16,13 +16,13 @@ export function createFoto({ car, model, paint, wheels, spoiler, slats, deckY })
       sh.vertexShader = 'uniform mat4 uInv; varying vec3 vCar; varying vec3 vCarN;\n' + sh.vertexShader.replace('#include <project_vertex>',
         `#include <project_vertex>
         mat4 toCar = uInv * modelMatrix; vCar = (toCar * vec4(transformed, 1.0)).xyz; vCarN = mat3(toCar) * objectNormal;`);
-      sh.fragmentShader = `uniform float uFoto, uGlow; uniform sampler2D uDx, uSx, uMuso, uCoda; varying vec3 vCar; varying vec3 vCarN;
+      sh.fragmentShader = `uniform float uFoto, uGlow; uniform sampler2D uDx, uMuso, uCoda; varying vec3 vCar; varying vec3 vCarN;
         vec4 fotoColor() {
           if (uFoto < 0.5) return vec4(0.0);
           vec3 n = normalize(vCarN);
           if (abs(vCar.x) > 0.6 && n.x * sign(vCar.x) > 0.45 && vCar.z < 2.12 && vCar.z > -2.13) {
             vec2 uv = vec2((vCar.z + 2.2) / 4.4, (vCar.y - 0.2) / 1.3);
-            return vec4(vCar.x > 0.0 ? texture2D(uSx, uv).rgb : texture2D(uDx, uv).rgb, 1.0);
+            return vec4(texture2D(uDx, uv).rgb, 1.0);
           }
           if (vCar.z > 1.85 && n.z > 0.35 && vCar.y < 0.8) return vec4(texture2D(uMuso, vec2((vCar.x + 0.85) / 1.7, (vCar.y - 0.25) / 0.7)).rgb, 1.0);
           if (vCar.z < -1.85 && n.z < -0.35 && vCar.y < 0.95) return vec4(texture2D(uCoda, vec2((0.85 - vCar.x) / 1.7, (vCar.y - 0.25) / 0.7)).rgb, 1.0);
